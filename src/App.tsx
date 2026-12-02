@@ -9,6 +9,7 @@ import {
 } from './catalog/vertuo';
 import { CaffeineGraph, type GraphSeries } from './components/CaffeineGraph';
 import { NON_MEDICAL_DISCLAIMER, concentrationAt, simulateScenario } from './domain';
+import { SITE_CREDIT, officialBlogUrl } from './site';
 import {
   DRINK_PRESETS,
   bedtimeVerdict,
@@ -67,6 +68,24 @@ function DrinkMark({ id }: { id: string }) {
   }
   const tall = id === 'americano-grande';
   return <svg {...shared}><path d={tall ? 'M7 6.5h8v10.2a3.4 3.4 0 0 1-6.8 0V6.5z' : 'M8 8h7v8.4a3 3 0 0 1-6 0V8z'} /><path d={tall ? 'M15 8.4h2.1a1.8 1.8 0 0 1 0 3.6H15' : 'M15 10h1.8a1.5 1.5 0 0 1 0 3H15'} /></svg>;
+}
+
+function SiteFooter() {
+  const blogUrl = officialBlogUrl();
+  return (
+    <footer className="site-footer">
+      <p>
+        원작{' '}
+        <a href={SITE_CREDIT.repositoryUrl}>{SITE_CREDIT.author}</a>
+        {blogUrl ? (
+          <>
+            {' · '}
+            <a href={blogUrl}>공식 블로그</a>
+          </>
+        ) : null}
+      </p>
+    </footer>
+  );
 }
 
 function pregnancySelectValue(status: AppScenarioState['profile']['pregnancyStatus']) {
@@ -510,6 +529,7 @@ export function App() {
       </section>
 
       <p className="disclaimer">{NON_MEDICAL_DISCLAIMER}</p>
+      <SiteFooter />
     </main>
   );
 }

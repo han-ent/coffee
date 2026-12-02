@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Youngseok Hahn / ys-laube
+Copyright (c) 2026 han-ent
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,17 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Medical disclaimer
-
-The MIT terms above are the license. The project also keeps this non-medical
-disclaimer, which is not a modification of those terms:
-
-This is an educational planning tool, not medical advice. Capsule caffeine
-values vary by market, batch, recipe, and source; use manual overrides when
-your sleeve or product page provides a better value. The graph reference line
-is a user planning marker, not a universal sleep cutoff.
-
-This caffeine curve is an educational planning estimate, not medical advice,
-diagnosis, or treatment. Individual metabolism can vary widely; use manual
-overrides and consult a clinician for health-specific questions.
