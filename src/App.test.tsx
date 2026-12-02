@@ -14,6 +14,9 @@ describe('카페인 타이머', () => {
     expect(screen.getByRole('heading', { name: '카페인 타이머' })).toBeInTheDocument();
     expect(screen.getByText(/용량은 참고값입니다/)).toBeInTheDocument();
     expect(screen.getByText(/교육용 추정치이며 의학적 조언이 아닙니다/)).toBeInTheDocument();
+    const credit = screen.getByRole('link', { name: 'han-ent' });
+    expect(credit).toHaveAttribute('href', 'https://github.com/han-ent/coffee');
+    expect(screen.queryByRole('link', { name: '공식 블로그' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /아메리카노 톨 150 mg/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /아메리카노 그란데 225 mg/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /에스프레소 1샷 75 mg/ })).toBeInTheDocument();
