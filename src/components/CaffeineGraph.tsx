@@ -1,4 +1,4 @@
-import { useMemo, useState, type PointerEvent } from 'react';
+import { memo, useMemo, useState, type PointerEvent } from 'react';
 import type { ConcentrationPoint } from '../domain';
 
 export interface GraphSeries {
@@ -33,7 +33,7 @@ const padding = { top: 24, right: 34, bottom: 42, left: 58 };
 const plotWidth = width - padding.left - padding.right;
 const plotHeight = height - padding.top - padding.bottom;
 
-export function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = [], onInspect }: CaffeineGraphProps) {
+export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = [], onInspect }: CaffeineGraphProps) {
   const chart = useMemo(() => buildChartModel(series, bedtime, referenceLineMgPerL, doses), [series, bedtime, referenceLineMgPerL, doses]);
   const [inspection, setInspection] = useState<GraphInspection>(() => ({ index: 0, elapsedMinutes: chart.elapsedDomain[0] }));
   const inspected = useMemo(() => inspectSeriesAt(series, inspection.index), [series, inspection.index]);
@@ -60,7 +60,7 @@ export function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = []
       <div className="graph-header">
         <div>
           <p className="eyebrow">점선은 수면 참고선</p>
-          <h2>오늘 곡선</h2>
+          <h2>감쇠 곡선</h2>
         </div>
         {series.length > 1 ? (
           <div className="legend" aria-label="그래프 범례">
@@ -145,7 +145,7 @@ export function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = []
       </div>
     </section>
   );
-}
+});
 
 export function buildChartModel(series: GraphSeries[], bedtime: Date, referenceLineMgPerL: number, doses: GraphDose[] = []) {
   const allPoints = series.flatMap((item) => item.points);

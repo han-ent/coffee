@@ -126,6 +126,27 @@ describe('카페인 타이머', () => {
     expect(screen.getByText(/참고선을 직접 고치면 그 값을 유지합니다/)).toBeInTheDocument();
   });
 
+  it('shows sleep readiness on the cup hero and moves the viewed moment with the time slider', () => {
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: '오늘 밤 숙면 가능 여부' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /카페인 잔/ })).toHaveAccessibleName(/잔이 비어 있습니다/);
+    expect(screen.getByText('몇 시까지 마시면 안심')).toBeInTheDocument();
+    expect(screen.getByText('취침 때 체내 잔여')).toBeInTheDocument();
+    expect(screen.getByLabelText('보는 시각')).toBeInTheDocument();
+    expect(screen.getByLabelText('취침 시각 조절')).toBeInTheDocument();
+    expect(screen.queryByLabelText('취침 시각')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /아메리카노 톨 150 mg/ }));
+    const readiness = screen.getByRole('heading', { name: '오늘 밤 숙면 가능 여부' }).closest('section');
+    expect(readiness).toHaveTextContent(/숙면 가능|숙면이 어려워요/);
+    expect(readiness).toHaveTextContent(/mg/);
+
+    const slider = screen.getByLabelText('보는 시각') as HTMLInputElement;
+    fireEvent.change(slider, { target: { value: String(Number(slider.min) + 3 * 60 * 60_000) } });
+    expect(screen.getByRole('img', { name: /카페인 잔/ })).toHaveAccessibleName(/mg\/L/);
+  });
+
   it('adds a curated capsule from the collapsed Korean picker', async () => {
     render(<App />);
 
