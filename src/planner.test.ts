@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { concentrationAt, simulateScenario, type PersonProfile, type Scenario } from './domain';
-import { bedtimeVerdict, firstDropBelow, formatKoreanWhen } from './planner';
+import { bedtimeVerdict, comfortableSipLabel, firstDropBelow, formatKoreanWhen, latestComfortableSip } from './planner';
 import { nextClockTime } from './state';
 
 const profile: PersonProfile = { weightKg: 70, sensitivity: 'typical', smokingStatus: 'non-smoker' };
@@ -44,6 +44,37 @@ describe('planner summary', () => {
     expect(bedtimeVerdict(0.4, 0.7)).toBe('여유 있음');
     expect(bedtimeVerdict(0.7, 0.7)).toBe('여유 있음');
     expect(bedtimeVerdict(1.2, 0.7)).toBe('주의');
+  });
+
+  it('names the latest sip that still leaves the night under the reference line', () => {
+    const now = new Date(2026, 5, 14, 8, 0, 0);
+    const bedtime = new Date(2026, 5, 14, 23, 0, 0);
+    const open = latestComfortableSip(profile, [], now, bedtime, 0.7, 75);
+    expect(open.kind === 'at' || open.kind === 'clear-through-night').toBe(true);
+    if (open.kind === 'at') {
+      expect(open.at.getTime()).toBeGreaterThan(now.getTime());
+      expect(open.at.getTime()).toBeLessThan(bedtime.getTime());
+      expect(comfortableSipLabel(open, now)).toMatch(/^오늘 /);
+      expect(comfortableSipLabel(open, now)).toMatch(/까지$/);
+    }
+
+    const tiny = latestComfortableSip(profile, [], now, bedtime, 5, 1);
+    expect(tiny.kind).toBe('clear-through-night');
+    expect(comfortableSipLabel(tiny, now)).toContain('취침 직전');
+
+    const lateNow = new Date(2026, 5, 14, 21, 0, 0);
+    expect(latestComfortableSip(profile, [], lateNow, bedtime, 0.7, 400).kind).toBe('not-yet');
+
+    const already = latestComfortableSip(
+      profile,
+      [{ id: 'late', label: 'late', caffeineMg: 400, consumedAt: new Date(2026, 5, 14, 20, 0, 0) }],
+      lateNow,
+      bedtime,
+      0.7,
+      75,
+    );
+    expect(already.kind).toBe('already-over');
+    expect(comfortableSipLabel(already, lateNow)).toContain('이미 밤사이');
   });
 
   it('formats the drop time relative to today', () => {

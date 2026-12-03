@@ -1,21 +1,23 @@
 :root {
   color-scheme: light;
-  --color-paper: #f3eadf;
-  --color-paper-deep: #eadccb;
+  --color-paper: #f4e7d6;
+  --color-paper-deep: #e7d3bc;
   --color-card: #fffaf3;
-  --color-ink: #2c1810;
-  --color-muted: #7a6556;
-  --color-line: #e6d7c6;
-  --color-line-strong: #d8c4ae;
+  --color-ink: #2a160f;
+  --color-muted: #6f5748;
+  --color-line: #e4d2be;
+  --color-line-strong: #d2bba3;
   --color-brass: #a6844a;
-  --color-brass-soft: #f3e6cf;
-  --color-espresso: #3b2416;
+  --color-brass-soft: #f3e4c4;
+  --color-espresso: #2a160f;
   --color-inverse: #f8f1e6;
-  --shadow-soft: 0 10px 28px rgba(74, 42, 22, 0.07);
-  --shadow-card: 0 14px 34px rgba(62, 36, 18, 0.08);
+  --color-crema: #f0d7a4;
+  --color-terracotta: #8c4630;
+  --shadow-soft: 0 10px 28px rgba(42, 22, 12, 0.06);
+  --shadow-card: 0 16px 36px rgba(42, 22, 12, 0.08);
   --radius-card: 18px;
   --radius-pill: 999px;
-  --space-page: clamp(20px, 4vw, 56px);
+  --space-page: clamp(14px, 2vw, 28px);
   --font-serif: "Noto Serif KR", "Nanum Myeongjo", "Apple Myungjo", "Batang", serif;
   --font-sans: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", "WenQuanYi Micro Hei", sans-serif;
 }

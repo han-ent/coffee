@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CURATED_COFFEE_CATALOG,
   doseGroupKorean,
@@ -7,15 +7,18 @@ import {
   getCatalogProducts,
   getCatalogSystems,
 } from './catalog/vertuo';
-import { CaffeineGraph, type GraphSeries } from './components/CaffeineGraph';
+import { CaffeineGraph, type GraphInspection, type GraphSeries } from './components/CaffeineGraph';
+import { CoffeeCup, type CupTone } from './components/CoffeeCup';
 import { NON_MEDICAL_DISCLAIMER, concentrationAt, simulateScenario } from './domain';
 import { SITE_CREDIT, officialBlogUrl } from './site';
 import {
   DRINK_PRESETS,
   bedtimeVerdict,
+  comfortableSipLabel,
   firstDropBelow,
   formatConcentration,
   formatKoreanWhen,
+  latestComfortableSip,
 } from './planner';
 import {
   activeBedtimeClock,
@@ -114,6 +117,40 @@ function parsePositiveNumber(value: string) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
+function clockToMinutes(clock: string) {
+  const [hours, minutes] = clock.split(':').map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return 23 * 60;
+  return hours * 60 + minutes;
+}
+
+function minutesToClock(total: number) {
+  const wrapped = ((Math.round(total) % 1440) + 1440) % 1440;
+  const hours = Math.floor(wrapped / 60);
+  const minutes = wrapped % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function dayPhase(date: Date): 'dawn' | 'day' | 'dusk' | 'night' {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 8) return 'dawn';
+  if (hour >= 8 && hour < 16) return 'day';
+  if (hour >= 16 && hour < 20) return 'dusk';
+  return 'night';
+}
+
+const PHASE_LABEL = {
+  dawn: '새벽',
+  day: '낮',
+  dusk: '해 질 녘',
+  night: '밤',
+} as const;
+
+function formatResidualMg(mg: number) {
+  if (!Number.isFinite(mg) || mg < 0.05) return '0';
+  if (mg < 10) return mg.toFixed(1);
+  return String(Math.round(mg));
+}
+
 export function App() {
   const initialState = useMemo(() => loadScenarioState().state, []);
   const [state, setState] = useState<AppScenarioState>(initialState);
@@ -179,22 +216,50 @@ export function App() {
     [scenario, window.startAt, window.endAt],
   );
   const hasDoses = scenario.intakes.length > 0;
-  const currentMg = hasDoses ? concentrationAt(state.profile, scenario.intakes, now).concentrationMgPerL : null;
-  const bedtimeMg = hasDoses ? concentrationAt(state.profile, scenario.intakes, bedtime).concentrationMgPerL : null;
+  const currentSample = hasDoses ? concentrationAt(state.profile, scenario.intakes, now) : null;
+  const bedtimeSample = hasDoses ? concentrationAt(state.profile, scenario.intakes, bedtime) : null;
+  const currentMg = currentSample?.concentrationMgPerL ?? null;
+  const bedtimeMg = bedtimeSample?.concentrationMgPerL ?? null;
   const verdict = bedtimeMg === null ? null : bedtimeVerdict(bedtimeMg, reference);
   const drop = currentMg === null ? null : firstDropBelow(simulation.points, now, reference);
-  const graphSeries: GraphSeries[] = [{
+  const graphSeries = useMemo<GraphSeries[]>(() => [{
     id: log.id,
     label: '오늘',
     points: simulation.points,
     tone: 'gold',
-  }];
-  const doses = scenario.intakes.map((intake) => ({
+  }], [log.id, simulation.points]);
+  const doses = useMemo(() => scenario.intakes.map((intake) => ({
     id: intake.id,
     label: intake.label,
     consumedAt: intake.consumedAt,
-  }));
+  })), [scenario.intakes]);
+  const pointsRef = useRef(simulation.points);
+  pointsRef.current = simulation.points;
+  const [viewAtMs, setViewAtMs] = useState<number | null>(null);
+  const viewAt = useMemo(() => {
+    const raw = viewAtMs ?? now.getTime();
+    const clamped = Math.min(window.endAt.getTime(), Math.max(window.startAt.getTime(), raw));
+    return new Date(clamped);
+  }, [viewAtMs, now, window.endAt, window.startAt]);
+  const viewSample = hasDoses ? concentrationAt(state.profile, scenario.intakes, viewAt) : null;
+  const visualPeak = useMemo(() => {
+    const curveMax = simulation.points.reduce((max, point) => Math.max(max, point.concentrationMgPerL), 0);
+    return Math.max(reference * 2.2, curveMax, 1.2);
+  }, [simulation.points, reference]);
+  const cupLevel = viewSample ? Math.min(0.96, Math.max(0.04, viewSample.concentrationMgPerL / visualPeak)) : 0;
+  const cupTone: CupTone = !viewSample ? 'empty' : viewSample.concentrationMgPerL <= reference ? 'calm' : 'high';
+  const phase = dayPhase(viewAt);
   const listed = [...log.intakes].sort((a, b) => new Date(b.consumedAt).getTime() - new Date(a.consumedAt).getTime());
+  const planDoseMg = listed[0]?.caffeineMg ?? 75;
+  const planDoseLabel = listed[0]?.label ?? '에스프레소 1샷';
+  const comfortable = useMemo(
+    () => latestComfortableSip(state.profile, scenario.intakes, now, bedtime, reference, planDoseMg),
+    [state.profile, scenario.intakes, now, bedtime, reference, planDoseMg],
+  );
+  const inspectGraph = useCallback((inspection: GraphInspection) => {
+    const point = pointsRef.current[inspection.index];
+    if (point) setViewAtMs(point.timestamp.getTime());
+  }, []);
   const nearNow = Math.abs(consumedAt.getTime() - Date.now()) < 60_000;
   const selectedCoffee = findCatalogItem(catalogId);
 
@@ -222,9 +287,20 @@ export function App() {
     }));
   }
 
+  function setBedtimeMinutes(minutes: number) {
+    const nextClock = minutesToClock(minutes);
+    setBedtimeClock(nextClock);
+    setViewAtMs(nextClockTime(new Date(), nextClock).getTime());
+  }
+
+  function revealSip(at: Date) {
+    setViewAtMs(at.getTime() + 50 * 60_000);
+  }
+
   function addPreset(presetId: string, label: string, caffeineMg: number) {
     setState((current) => addManualIntake(current, log.id, label, caffeineMg, consumedAt));
     setLastPresetId(presetId);
+    revealSip(consumedAt);
     setNotice('');
   }
 
@@ -238,6 +314,7 @@ export function App() {
     setCustomMg('');
     setCustomName('');
     setLastPresetId('custom');
+    revealSip(consumedAt);
     setNotice('');
   }
 
@@ -245,6 +322,7 @@ export function App() {
     if (!selectedCoffee) return;
     setState((current) => addCatalogIntake(current, log.id, catalogId, consumedAt));
     setLastPresetId(null);
+    revealSip(consumedAt);
     setNotice('');
   }
 
@@ -264,6 +342,7 @@ export function App() {
     <main className="app">
       <header className="topbar">
         <div>
+          <p className="brand-kicker">오늘의 잔</p>
           <h1>카페인 타이머</h1>
           <p className="lede">지금 마신 것을 누르면 바로 기록됩니다. 체중과 민감도는 설정에 한 번만 둡니다.</p>
         </div>
@@ -385,6 +464,82 @@ export function App() {
         </section>
       ) : null}
 
+      <section className="hero-stage" data-phase={phase} aria-labelledby="sleep-readiness-title">
+        <div className="cup-column">
+          <p className="phase-kicker">{PHASE_LABEL[phase]} · 이 시각의 잔</p>
+          <CoffeeCup
+            level={cupLevel}
+            referenceRatio={reference / visualPeak}
+            tone={cupTone}
+            label={viewSample
+              ? `카페인 잔. 선택한 시각의 농도 ${formatConcentration(viewSample.concentrationMgPerL)}`
+              : '카페인 잔. 아직 기록이 없어 잔이 비어 있습니다.'}
+          />
+          <p className="cup-readout">
+            {viewSample ? `이 시각 ${formatConcentration(viewSample.concentrationMgPerL)}` : '잔이 비어 있습니다'}
+          </p>
+          <label className="slider-block" htmlFor="view-time">
+            <span className="slider-label">
+              <span id="view-time-caption">보는 시각</span>
+              <strong>{formatKoreanWhen(viewAt, now)}</strong>
+            </span>
+            <input
+              id="view-time"
+              className="range"
+              type="range"
+              min={window.startAt.getTime()}
+              max={window.endAt.getTime()}
+              step={60_000}
+              value={viewAt.getTime()}
+              aria-labelledby="view-time-caption"
+              aria-valuetext={`${formatKoreanWhen(viewAt, now)} ${viewSample ? formatConcentration(viewSample.concentrationMgPerL) : '기록 없음'}`}
+              onChange={(event) => setViewAtMs(Number(event.target.value))}
+            />
+          </label>
+          <label className="slider-block" htmlFor="bedtime-slider">
+            <span className="slider-label">
+              <span id="bedtime-slider-caption">취침 시각 조절</span>
+              <strong>{clock}</strong>
+            </span>
+            <input
+              id="bedtime-slider"
+              className="range range-bed"
+              type="range"
+              min={0}
+              max={1439}
+              step={1}
+              value={clockToMinutes(clock)}
+              aria-labelledby="bedtime-slider-caption"
+              aria-valuetext={`취침 ${clock}`}
+              onChange={(event) => setBedtimeMinutes(Number(event.target.value))}
+            />
+          </label>
+          <button type="button" className="now-cup" onClick={() => setViewAtMs(now.getTime())}>지금 잔 보기</button>
+        </div>
+
+        <article className="verdict-plate">
+          <p className="eyebrow">취침 {clock} 기준</p>
+          <h2 id="sleep-readiness-title">오늘 밤 숙면 가능 여부</h2>
+          <p className={`stamp ${!hasDoses ? 'stamp-empty' : verdict === '주의' ? 'stamp-caution' : 'stamp-clear'}`}>
+            {!hasDoses ? '기록 전' : verdict === '여유 있음' ? '숙면 가능' : '숙면이 어려워요'}
+          </p>
+          <p className="residual-readout">
+            <span>취침 때 체내 잔여</span>
+            <strong>{bedtimeSample ? formatResidualMg(bedtimeSample.centralMg) : '없음'}</strong>
+            <em>mg</em>
+          </p>
+          <div className="safe-block">
+            <p>몇 시까지 마시면 안심</p>
+            <strong>{comfortableSipLabel(comfortable, now)}</strong>
+            <span className="sip-basis">{planDoseLabel} {planDoseMg} mg 한 잔 · 취침 후 8시간</span>
+          </div>
+          <div className="safe-block">
+            <p>참고선 아래로 맑아지는 시각</p>
+            <strong>{dropText}</strong>
+          </div>
+        </article>
+      </section>
+
       <p className="reference-note">스타벅스 Tall 기준 참고값 · 용량은 참고값입니다.</p>
       <div className="chips" aria-label="한 번에 기록">
         {DRINK_PRESETS.map((preset) => (
@@ -481,7 +636,7 @@ export function App() {
         ))}
       </ul>
 
-      <CaffeineGraph series={graphSeries} bedtime={bedtime} referenceLineMgPerL={reference} doses={doses} />
+      <CaffeineGraph series={graphSeries} bedtime={bedtime} referenceLineMgPerL={reference} doses={doses} onInspect={inspectGraph} />
 
       <section className="disclosure">
         <button type="button" className="quiet-button" aria-expanded={capsulesOpen} onClick={() => setCapsulesOpen((open) => !open)}>
