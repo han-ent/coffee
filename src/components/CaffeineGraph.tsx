@@ -1,5 +1,6 @@
 import { memo, useMemo, useState, type PointerEvent } from 'react';
 import type { ConcentrationPoint } from '../domain';
+import { fill, messagesFor, type Locale } from '../i18n';
 
 export interface GraphSeries {
   id: string;
@@ -25,6 +26,7 @@ export interface CaffeineGraphProps {
   referenceLineMgPerL: number;
   doses?: GraphDose[];
   onInspect?: (inspection: GraphInspection) => void;
+  locale?: Locale;
 }
 
 const width = 920;
@@ -33,7 +35,8 @@ const padding = { top: 24, right: 34, bottom: 42, left: 58 };
 const plotWidth = width - padding.left - padding.right;
 const plotHeight = height - padding.top - padding.bottom;
 
-export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = [], onInspect }: CaffeineGraphProps) {
+export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, referenceLineMgPerL, doses = [], onInspect, locale = 'ko' }: CaffeineGraphProps) {
+  const copy = messagesFor(locale).graph;
   const chart = useMemo(() => buildChartModel(series, bedtime, referenceLineMgPerL, doses), [series, bedtime, referenceLineMgPerL, doses]);
   const [inspection, setInspection] = useState<GraphInspection>(() => ({ index: 0, elapsedMinutes: chart.elapsedDomain[0] }));
   const inspected = useMemo(() => inspectSeriesAt(series, inspection.index), [series, inspection.index]);
@@ -56,14 +59,14 @@ export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, refe
   }
 
   return (
-    <section className="graph-card" aria-label="카페인 농도 그래프">
+    <section className="graph-card" aria-label={copy.section}>
       <div className="graph-header">
         <div>
-          <p className="eyebrow">점선은 수면 참고선</p>
-          <h2>감쇠 곡선</h2>
+          <p className="eyebrow">{copy.eyebrow}</p>
+          <h2>{copy.title}</h2>
         </div>
         {series.length > 1 ? (
-          <div className="legend" aria-label="그래프 범례">
+          <div className="legend" aria-label={copy.legend}>
             {series.map((item) => <span key={item.id} className={`legend-dot ${item.tone}`}>{item.label}</span>)}
           </div>
         ) : null}
@@ -73,7 +76,7 @@ export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, refe
         className="caffeine-graph"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="시간에 따른 카페인 농도와 참고선, 취침, 섭취 표시"
+        aria-label={copy.chart}
         onPointerMove={handlePointer}
         onPointerDown={handlePointer}
       >
@@ -104,17 +107,17 @@ export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, refe
         ))}
 
         <line x1={padding.left} x2={width - padding.right} y1={chart.thresholdY} y2={chart.thresholdY} className="threshold-line" />
-        <text x={width - padding.right} y={chart.thresholdY - 8} textAnchor="end" className="marker-label">참고선 {referenceLineMgPerL.toFixed(1)} mg/L</text>
+        <text x={width - padding.right} y={chart.thresholdY - 8} textAnchor="end" className="marker-label">{fill(copy.reference, { value: referenceLineMgPerL.toFixed(1) })}</text>
 
         <line x1={chart.bedtimeX} x2={chart.bedtimeX} y1={padding.top} y2={height - padding.bottom} className="bedtime-line" />
-        <text x={chart.bedtimeX - 8} y={padding.top + 16} textAnchor="end" className="marker-label">취침</text>
+        <text x={chart.bedtimeX - 8} y={padding.top + 16} textAnchor="end" className="marker-label">{copy.bedtime}</text>
 
         {chart.paths.map((path) => (
           path.areaD ? <path key={`${path.id}-area`} d={path.areaD} className={`series-area ${path.tone}`} /> : null
         ))}
 
         {chart.paths.map((path) => (
-          <path key={`${path.id}-band`} d={path.bandD} className={`uncertainty-band ${path.tone}`} aria-label={`${path.label} 불확실 구간`} />
+          <path key={`${path.id}-band`} d={path.bandD} className={`uncertainty-band ${path.tone}`} aria-label={fill(copy.uncertainty, { label: path.label })} />
         ))}
 
         {chart.paths.map((path) => (
@@ -122,7 +125,7 @@ export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, refe
         ))}
 
         {chart.doseMarkers.map((marker) => (
-          <g key={marker.id} role="img" aria-label={`섭취 표시 ${marker.label}`}>
+          <g key={marker.id} role="img" aria-label={fill(copy.dose, { label: marker.label })}>
             <line x1={marker.x} x2={marker.x} y1={marker.y} y2={height - padding.bottom} className="dose-stem" />
             <circle cx={marker.x} cy={marker.y} r="4.2" className="dose-dot" />
           </g>
@@ -135,11 +138,16 @@ export const CaffeineGraph = memo(function CaffeineGraph({ series, bedtime, refe
       </svg>
 
       <div className="inspection-sheet" aria-live="polite">
-        <strong>{formatTimestamp(inspected[0]?.timestamp)}</strong>
+        <strong>{formatTimestamp(inspected[0]?.timestamp, locale)}</strong>
         {inspected.map((item) => (
           <span key={item.id}>
-            {item.label}: {item.concentrationMgPerL.toFixed(2)} mg/L ({item.lowMgPerL.toFixed(2)}–{item.highMgPerL.toFixed(2)})
-            {item.topContributor ? ` · 가장 큰 기여 ${item.topContributor.label}` : ''}
+            {fill(copy.reading, {
+              label: item.label,
+              value: item.concentrationMgPerL.toFixed(2),
+              low: item.lowMgPerL.toFixed(2),
+              high: item.highMgPerL.toFixed(2),
+            })}
+            {item.topContributor ? fill(copy.contributor, { label: item.topContributor.label }) : ''}
           </span>
         ))}
       </div>
@@ -271,7 +279,7 @@ function inspectSeriesAt(series: GraphSeries[], index: number) {
   });
 }
 
-function formatTimestamp(timestamp?: Date) {
-  if (!timestamp) return '데이터 없음';
-  return timestamp.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function formatTimestamp(timestamp: Date | undefined, locale: Locale) {
+  if (!timestamp) return messagesFor(locale).graph.noData;
+  return timestamp.toLocaleString(locale === 'ko' ? 'ko-KR' : 'en-GB', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 }

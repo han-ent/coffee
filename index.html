@@ -2,6 +2,16 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        try {
+          var q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+          var stored = localStorage.getItem('caffeine-pk/locale');
+          var lang = q === 'en' || q === 'ko' ? q : stored === 'en' || stored === 'ko' ? stored : 'ko';
+          document.documentElement.lang = lang;
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="지금 마신 카페인을 한 번에 기록하는 교육용 타이머" />

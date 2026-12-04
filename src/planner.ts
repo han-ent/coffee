@@ -6,22 +6,22 @@ import {
   type CaffeineIntake,
   type PersonProfile,
 } from './domain';
+import { fill, messagesFor, type Locale } from './i18n';
 
 export interface DrinkPreset {
-  id: string;
-  label: string;
+  id: 'americano-tall' | 'americano-grande' | 'espresso' | 'cold-brew' | 'latte' | 'energy' | 'green-tea';
   caffeineMg: number;
 }
 
-/** Planning defaults, not measured medical doses. */
+/** Planning defaults, not measured medical doses. Names live in the i18n catalogs. */
 export const DRINK_PRESETS: DrinkPreset[] = [
-  { id: 'americano-tall', label: '아메리카노 톨', caffeineMg: 150 },
-  { id: 'americano-grande', label: '아메리카노 그란데', caffeineMg: 225 },
-  { id: 'espresso', label: '에스프레소 1샷', caffeineMg: 75 },
-  { id: 'cold-brew', label: '콜드브루', caffeineMg: 155 },
-  { id: 'latte', label: '카페라테', caffeineMg: 75 },
-  { id: 'energy', label: '에너지드링크', caffeineMg: 80 },
-  { id: 'green-tea', label: '녹차', caffeineMg: 30 },
+  { id: 'americano-tall', caffeineMg: 150 },
+  { id: 'americano-grande', caffeineMg: 225 },
+  { id: 'espresso', caffeineMg: 75 },
+  { id: 'cold-brew', caffeineMg: 155 },
+  { id: 'latte', caffeineMg: 75 },
+  { id: 'energy', caffeineMg: 80 },
+  { id: 'green-tea', caffeineMg: 30 },
 ];
 
 export type BedtimeVerdict = '여유 있음' | '주의';
@@ -54,18 +54,23 @@ export function firstDropBelow(
   return after ? after.timestamp : 'above-through-window';
 }
 
-export function formatKoreanWhen(target: Date, now: Date): string {
-  const time = target.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export function formatWhen(target: Date, now: Date, locale: Locale = 'ko'): string {
+  const copy = messagesFor(locale).when;
+  const time = target.toLocaleTimeString(locale === 'ko' ? 'ko-KR' : 'en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const startOf = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const dayDiff = Math.round((startOf(target) - startOf(now)) / 86_400_000);
-  if (dayDiff === 0) return `오늘 ${time}`;
-  if (dayDiff === 1) return `내일 ${time}`;
-  if (dayDiff === -1) return `어제 ${time}`;
-  return `${target.getMonth() + 1}/${target.getDate()} ${time}`;
+  if (dayDiff === 0) return fill(copy.today, { time });
+  if (dayDiff === 1) return fill(copy.tomorrow, { time });
+  if (dayDiff === -1) return fill(copy.yesterday, { time });
+  return fill(copy.other, { date: `${target.getMonth() + 1}/${target.getDate()}`, time });
 }
 
-export function formatConcentration(mgPerL: number): string {
-  return `약 ${mgPerL.toFixed(1)} mg/L`;
+export function formatKoreanWhen(target: Date, now: Date): string {
+  return formatWhen(target, now, 'ko');
+}
+
+export function formatConcentration(mgPerL: number, locale: Locale = 'ko'): string {
+  return fill(messagesFor(locale).concentration, { value: mgPerL.toFixed(1) });
 }
 
 export type ComfortableSip =
@@ -134,9 +139,10 @@ export function latestComfortableSip(
   return { kind: 'at', at: new Date(lo) };
 }
 
-export function comfortableSipLabel(result: ComfortableSip, now: Date): string {
-  if (result.kind === 'already-over') return '이미 밤사이 참고선을 넘습니다';
-  if (result.kind === 'not-yet') return '지금은 더 마시면 밤사이 참고선을 넘습니다';
-  if (result.kind === 'clear-through-night') return '취침 직전까지 마셔도 밤사이 참고선 아래';
-  return `${formatKoreanWhen(result.at, now)}까지`;
+export function comfortableSipLabel(result: ComfortableSip, now: Date, locale: Locale = 'ko'): string {
+  const copy = messagesFor(locale).sip;
+  if (result.kind === 'already-over') return copy.alreadyOver;
+  if (result.kind === 'not-yet') return copy.notYet;
+  if (result.kind === 'clear-through-night') return copy.clearThroughNight;
+  return fill(copy.until, { when: formatWhen(result.at, now, locale) });
 }

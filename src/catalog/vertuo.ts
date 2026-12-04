@@ -85,6 +85,15 @@ const DOSE_GROUP_KO: Record<DoseGroup, string> = {
   'half-caf': '하프카페인',
 };
 
+/** Extra search words so an English UI can find the same groups. Display copy lives in i18n. */
+const DOSE_GROUP_SEARCH: Record<DoseGroup, string> = {
+  decaf: `${DOSE_GROUP_KO.decaf} decaf`,
+  low: `${DOSE_GROUP_KO.low} low`,
+  standard: `${DOSE_GROUP_KO.standard} standard`,
+  high: `${DOSE_GROUP_KO.high} high`,
+  'half-caf': `${DOSE_GROUP_KO['half-caf']} half-caf half caf`,
+};
+
 export function doseGroupKorean(group: DoseGroup) {
   return DOSE_GROUP_KO[group];
 }
@@ -94,7 +103,7 @@ export function getCatalogProducts(brand: string, system: string, search = '') {
   return CURATED_COFFEE_CATALOG.filter((item) => {
     if (item.brand !== brand || item.system !== system) return false;
     if (!query) return true;
-    return `${item.name} ${item.sizeLabel} ${item.doseGroup} ${DOSE_GROUP_KO[item.doseGroup]} ${item.confidence}`.toLowerCase().includes(query);
+    return `${item.name} ${item.sizeLabel} ${item.doseGroup} ${DOSE_GROUP_SEARCH[item.doseGroup]} ${item.confidence}`.toLowerCase().includes(query);
   });
 }
 
